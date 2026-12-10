@@ -1,0 +1,42 @@
+# Rust
+/target/
+**/*.rs.bk
+
+# Secretos y entorno local. .env.example sí se versiona.
+.env
+.env.*
+!.env.example
+*.pem
+
+# Keypairs de Solana. La de devnet tampoco va al repo.
+/id.json
+*-keypair.json
+
+# Anchor / Solana local
+.anchor/
+test-ledger/
+.localnet/
+
+# Anchor CLI (TypeScript tests)
+node_modules/
+.yarn/cache/
+.yarn/unplugged/
+.yarn/install-state.gz
+.pnp.*
+
+# Datos locales de Postgres / Redis
+*.rdb
+/data/
+
+# Logs y cobertura
+*.log
+lcov.info
+tarpaulin-report.html
+
+# Editor y OS
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
