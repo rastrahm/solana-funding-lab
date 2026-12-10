@@ -1,23 +1,10 @@
 use sqlx::postgres::PgConnection;
 use sqlx::Connection;
-use sqlx::PgPool;
-use std::sync::OnceLock;
-use tokio::sync::Mutex;
 
 use crate::db::{connect_and_migrate, WithdrawalRepository};
-
-static POOL: OnceLock<PgPool> = OnceLock::new();
-static INIT: Mutex<()> = Mutex::const_new(());
+use crate::queue::WithdrawalQueue;
 
 pub async fn repository() -> WithdrawalRepository {
-    if let Some(pool) = POOL.get() {
-        return WithdrawalRepository::new(pool.clone());
-    }
-    let _guard = INIT.lock().await;
-    if let Some(pool) = POOL.get() {
-        return WithdrawalRepository::new(pool.clone());
-    }
-
     dotenvy::dotenv().ok();
     let base = std::env::var("DATABASE_URL").expect("DATABASE_URL is required for API tests");
     let test_url = database_url_with_name(&base, "solana_funding_lab_test");
@@ -25,8 +12,24 @@ pub async fn repository() -> WithdrawalRepository {
     let pool = connect_and_migrate(&test_url)
         .await
         .expect("migrate test database");
-    let _ = POOL.set(pool.clone());
     WithdrawalRepository::new(pool)
+}
+
+pub async fn shared_queue() -> WithdrawalQueue {
+    connect_queue("solana_funding_lab:test:shared").await
+}
+
+pub async fn isolated_queue() -> WithdrawalQueue {
+    connect_queue(&format!("solana_funding_lab:test:{}", uuid::Uuid::new_v4())).await
+}
+
+async fn connect_queue(key: &str) -> WithdrawalQueue {
+    dotenvy::dotenv().ok();
+    let redis_url =
+        std::env::var("REDIS_URL").unwrap_or_else(|_| "redis://127.0.0.1:6379".to_string());
+    WithdrawalQueue::connect(&redis_url, key)
+        .await
+        .expect("connect to redis")
 }
 
 fn database_url_with_name(url: &str, name: &str) -> String {

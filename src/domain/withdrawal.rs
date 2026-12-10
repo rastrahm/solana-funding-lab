@@ -25,6 +25,8 @@ pub struct Withdrawal {
     pub mint: String,
     pub destination: String,
     pub status: WithdrawalStatus,
+    pub settlement_ref: Option<String>,
+    pub last_error: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -45,6 +47,10 @@ impl WithdrawalStatus {
             "failed" => Some(Self::Failed),
             _ => None,
         }
+    }
+
+    pub fn is_terminal(self) -> bool {
+        matches!(self, Self::Settled | Self::Failed)
     }
 }
 

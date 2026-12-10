@@ -1,5 +1,6 @@
 use crate::db::{InsertError, RepoError, WithdrawalRepository};
 use crate::domain::{CreateWithdrawal, NewWithdrawal, Withdrawal};
+use crate::queue::{QueueError, WithdrawalJob, WithdrawalQueue};
 
 pub enum CreateOutcome {
     Created(Withdrawal),
@@ -10,13 +11,15 @@ pub enum CreateError {
     Invalid(&'static str),
     BodyMismatch,
     Db(RepoError),
+    Queue(QueueError),
 }
 
 /// Accept a withdrawal or replay the existing row.
 ///
-/// The queue is intentionally not used here. Phase 2 enqueues after a new insert.
+/// A new row is enqueued only after the insert commits. A replay does not enqueue.
 pub async fn create_withdrawal(
     repo: &WithdrawalRepository,
+    queue: &WithdrawalQueue,
     idempotency_key: &str,
     request: CreateWithdrawal,
 ) -> Result<CreateOutcome, CreateError> {
@@ -30,7 +33,13 @@ pub async fn create_withdrawal(
     }
 
     match repo.insert_accepted(idempotency_key, &request).await {
-        Ok(created) => Ok(CreateOutcome::Created(created)),
+        Ok(created) => {
+            queue
+                .enqueue(&WithdrawalJob::first(created.id))
+                .await
+                .map_err(CreateError::Queue)?;
+            Ok(CreateOutcome::Created(created))
+        }
         Err(InsertError::Duplicate) => {
             let existing = repo
                 .find_by_idempotency_key(idempotency_key)
