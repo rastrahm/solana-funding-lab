@@ -1,1 +1,3 @@
-//! Withdrawal domain. Types arrive with the HTTP API in phase 1.
+mod withdrawal;
+
+pub use withdrawal::{CreateWithdrawal, NewWithdrawal, Withdrawal, WithdrawalStatus};

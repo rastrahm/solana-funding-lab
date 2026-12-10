@@ -1,5 +1,4 @@
 -- Off-chain source of truth for a withdrawal request.
--- Phase 0 creates the table only. No HTTP write path yet.
 -- amount is base units of the mint. NUMERIC(20, 0) holds a full u64.
 
 CREATE TABLE withdrawals (

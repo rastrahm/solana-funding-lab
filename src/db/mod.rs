@@ -1,3 +1,7 @@
+mod repo;
+
+pub use repo::{InsertError, RepoError, WithdrawalRepository};
+
 use sqlx::postgres::PgPoolOptions;
 use sqlx::PgPool;
 
