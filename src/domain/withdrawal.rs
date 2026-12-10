@@ -24,6 +24,7 @@ pub struct Withdrawal {
     pub amount: u64,
     pub mint: String,
     pub destination: String,
+    pub idempotency_key: String,
     pub status: WithdrawalStatus,
     pub settlement_ref: Option<String>,
     pub last_error: Option<String>,
