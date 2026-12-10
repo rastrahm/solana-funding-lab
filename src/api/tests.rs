@@ -6,11 +6,14 @@ use serde_json::Value;
 use tower::ServiceExt;
 use uuid::Uuid;
 
-use super::router;
+use super::{router, AppState};
 use crate::test_support;
 
 async fn app() -> Router {
-    router().with_state(test_support::repository().await)
+    router().with_state(AppState {
+        repo: test_support::repository().await,
+        queue: test_support::shared_queue().await,
+    })
 }
 
 async fn send(app: &Router, request: Request<Body>) -> (StatusCode, Value) {

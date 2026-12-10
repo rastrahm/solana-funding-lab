@@ -6,11 +6,11 @@ use axum::Json;
 use serde::Serialize;
 use uuid::Uuid;
 
-use crate::db::WithdrawalRepository;
 use crate::domain::{CreateWithdrawal, Withdrawal, WithdrawalStatus};
 
 use super::error::ApiError;
 use super::service::{create_withdrawal, CreateError, CreateOutcome};
+use super::AppState;
 
 #[derive(Serialize)]
 struct WithdrawalBody {
@@ -19,6 +19,8 @@ struct WithdrawalBody {
     mint: String,
     destination: String,
     status: WithdrawalStatus,
+    settlement_ref: Option<String>,
+    last_error: Option<String>,
 }
 
 impl From<Withdrawal> for WithdrawalBody {
@@ -29,12 +31,14 @@ impl From<Withdrawal> for WithdrawalBody {
             mint: withdrawal.mint,
             destination: withdrawal.destination,
             status: withdrawal.status,
+            settlement_ref: withdrawal.settlement_ref,
+            last_error: withdrawal.last_error,
         }
     }
 }
 
 pub async fn create(
-    State(repo): State<WithdrawalRepository>,
+    State(state): State<AppState>,
     headers: HeaderMap,
     body: Result<Json<CreateWithdrawal>, JsonRejection>,
 ) -> Result<Response, ApiError> {
@@ -44,7 +48,7 @@ pub async fn create(
         ApiError::BadRequest("invalid body")
     })?;
 
-    match create_withdrawal(&repo, &key, request).await {
+    match create_withdrawal(&state.repo, &state.queue, &key, request).await {
         Ok(CreateOutcome::Created(withdrawal)) => {
             Ok((StatusCode::CREATED, Json(WithdrawalBody::from(withdrawal))).into_response())
         }
@@ -54,14 +58,15 @@ pub async fn create(
         Err(CreateError::Invalid(message)) => Err(ApiError::BadRequest(message)),
         Err(CreateError::BodyMismatch) => Err(ApiError::BodyMismatch),
         Err(CreateError::Db(error)) => Err(ApiError::from(error)),
+        Err(CreateError::Queue(error)) => Err(ApiError::Internal(error.into())),
     }
 }
 
 pub async fn show(
-    State(repo): State<WithdrawalRepository>,
+    State(state): State<AppState>,
     Path(id): Path<Uuid>,
 ) -> Result<Response, ApiError> {
-    match repo.find_by_id(id).await {
+    match state.repo.find_by_id(id).await {
         Ok(Some(withdrawal)) => Ok(Json(WithdrawalBody::from(withdrawal)).into_response()),
         Ok(None) => Err(ApiError::NotFound),
         Err(error) => Err(ApiError::from(error)),

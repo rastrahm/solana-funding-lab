@@ -23,7 +23,18 @@ async fn main() -> anyhow::Result<()> {
     let bind_addr = std::env::var("BIND_ADDR").unwrap_or_else(|_| "127.0.0.1:8080".to_string());
 
     let pool = db::connect_and_migrate(&database_url).await?;
-    let app = api::router().with_state(db::WithdrawalRepository::new(pool));
+    let redis_url =
+        std::env::var("REDIS_URL").unwrap_or_else(|_| "redis://127.0.0.1:6379".to_string());
+    let queue_key =
+        std::env::var("QUEUE_KEY").unwrap_or_else(|_| "solana_funding_lab:withdrawals".to_string());
+    let queue = queue::WithdrawalQueue::connect(&redis_url, &queue_key).await?;
+    let repo = db::WithdrawalRepository::new(pool);
+    let worker =
+        queue::WithdrawalWorker::new(repo.clone(), queue.clone(), rail::StubRail::confirm());
+    tokio::spawn(async move {
+        worker.run().await;
+    });
+    let app = api::router().with_state(api::AppState { repo, queue });
 
     let listener = TcpListener::bind(&bind_addr).await?;
     tracing::info!(%bind_addr, "listening");
