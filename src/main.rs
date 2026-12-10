@@ -29,8 +29,8 @@ async fn main() -> anyhow::Result<()> {
         std::env::var("QUEUE_KEY").unwrap_or_else(|_| "solana_funding_lab:withdrawals".to_string());
     let queue = queue::WithdrawalQueue::connect(&redis_url, &queue_key).await?;
     let repo = db::WithdrawalRepository::new(pool);
-    let worker =
-        queue::WithdrawalWorker::new(repo.clone(), queue.clone(), rail::StubRail::confirm());
+    let rail = rail::active_from_env().await;
+    let worker = queue::WithdrawalWorker::new(repo.clone(), queue.clone(), rail);
     tokio::spawn(async move {
         worker.run().await;
     });

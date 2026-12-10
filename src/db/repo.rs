@@ -1,5 +1,4 @@
-const COLUMNS: &str =
-    "id, amount::text AS amount, mint, destination, status, settlement_ref, last_error";
+const COLUMNS: &str = "id, amount::text AS amount, mint, destination, status, settlement_ref, last_error, idempotency_key";
 
 use sqlx::PgPool;
 use uuid::Uuid;
@@ -253,6 +252,7 @@ struct WithdrawalRow {
     status: String,
     settlement_ref: Option<String>,
     last_error: Option<String>,
+    idempotency_key: String,
 }
 
 impl WithdrawalRow {
@@ -266,6 +266,7 @@ impl WithdrawalRow {
             amount,
             mint: self.mint,
             destination: self.destination,
+            idempotency_key: self.idempotency_key,
             status,
             settlement_ref: self.settlement_ref,
             last_error: self.last_error,
