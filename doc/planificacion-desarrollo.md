@@ -1,12 +1,12 @@
 # Planificación de desarrollo — solana-funding-lab
 
-Fuente: [`parametros-proyecto.md`](../parametros-proyecto.md) y el resto de `doc/`.
+Fuente: [`parametros-proyecto.md`](../parametros-proyecto.md) y el resto de `doc/`. Inglés: [development-plan.md](en/development-plan.md). Resultados: [resultados.md](resultados.md).
 
 Lab de portafolio: API Rust que acepta un withdrawal, lo encola y lo liquida en **Solana devnet**. No es exchange ni custodio de producción.
 
-**Estado:** ninguna fase de código está autorizada. Esta entrega es documentación.
+**Estado:** las fases 0 a 4 están implementadas. Esta página es el plan con el que se construyeron. El cierre medido está en [resultados.md](resultados.md).
 
-**Cada fase espera un verbo claro en un mensaje nuevo** (por ejemplo `hacé la fase 0`). Terminar una fase no autoriza la siguiente.
+**Cada fase esperó un verbo claro en un mensaje nuevo** (por ejemplo `hacé la fase 0`). Terminar una fase no autorizaba la siguiente.
 
 ## Principios
 
@@ -15,7 +15,7 @@ Lab de portafolio: API Rust que acepta un withdrawal, lo encola y lo liquida en 
 | Autorización | Una fase por mensaje. Sin adelantar la siguiente ni “completar de paso” |
 | Alcance | UC1–UC8. Sin UI, OAuth, Kafka, multi-rail, multi-tenant, mainnet, KYC |
 | Tests | Tres críticos en total: camino feliz, idempotencia, no doble settle. No un plan de siete fases de TDD |
-| Idioma | Código y commits en inglés. Docs en español |
+| Idioma | Código y commits en inglés. Docs en español, con copia en `doc/en/` |
 | Deploy | Binario + systemd. Postgres y Redis nativos. Docker no es requisito |
 | Honestidad | README y demo dicen **devnet / lab** |
 
@@ -27,6 +27,7 @@ Lab de portafolio: API Rust que acepta un withdrawal, lo encola y lo liquida en 
 | [flujograma-propuesto.md](flujograma-propuesto.md) | Ramas de `POST`, worker y `GET` |
 | [diagrama-de-flujo.md](diagrama-de-flujo.md) | Recorrido cliente → API → cola → riel, y estados |
 | [diagrama-de-clases.md](diagrama-de-clases.md) | Módulos, puerto del riel, UNIQUE y compare-and-set |
+| [resultados.md](resultados.md) | Verificación de estos documentos y el cierre del lab |
 
 ## Decisiones que se cierran al autorizar la fase
 
@@ -39,6 +40,8 @@ No bloquean esta documentación. Hay que nombrarlas en el mensaje de esa fase, o
 | 3 | PDA o memo con `Idempotency-Key` hasheada | Memo con la key hasheada en la tx SPL |
 | 3 | Programa Anchor propio, o solo transferencia SPL | Solo transferencia SPL, sin `programs/` |
 | 3 | Mint propio o USDC de devnet | Mint de lab creado en devnet, documentado en el README |
+
+Las fases 0 a 4 se implementaron con estos defaults. Nadie eligió la otra opción en el mensaje de la fase.
 
 ## Fase 0 — Esqueleto
 
@@ -99,7 +102,7 @@ No bloquean esta documentación. Hay que nombrarlas en el mensaje de esa fase, o
 | --- | --- |
 | **Entrega** | Binario + systemd (o el patrón que ya use el server). Postgres y Redis nativos. README en español: qué es, qué no es, curls de alta, replay, `422` y `GET` hasta `settled` |
 | **Casos de uso** | Demostración de UC1–UC8, sin casos nuevos |
-| **Criterio de done** | Checklist curl contra la URL del host: `accepted` y después `settled` en devnet, o `settled` vía stub si la red cae, dicho en el README |
+| **Criterio de done** | Checklist curl contra la URL del host: `accepted` y después `settled` en devnet, o `settled` vía stub si el riel no carga al arrancar, dicho en el README |
 | **No incluye** | Features de producto fuera del spec |
 | **Autorización** | `hacé la fase 4` |
 
@@ -113,11 +116,13 @@ Fase 3  → UC6 y UC8 en devnet
 Fase 4  → demo en el server y README
 ```
 
-Criterio de done del lab, recién al cerrar la fase 4: el servicio vive en el server y se puede mostrar un withdrawal `accepted → settled` en devnet, o `settled` vía stub si la red cae, documentado.
+Criterio de done del lab, al cerrar la fase 4: el servicio vive en el server y se puede mostrar un withdrawal `accepted → settled` en devnet, o `settled` vía stub si el riel no carga al arrancar, documentado.
 
-## Cómo seguir
+## Cómo se trabajó
 
 1. Autorizar una fase con un verbo en el mensaje (`hacé la fase 0`, y el número que corresponda).
 2. Implementar solo esa fase.
 3. Mostrar el criterio de done de esa fase.
 4. Parar. La fase siguiente no empieza sola.
+
+Ese ciclo cerró en la fase 4.

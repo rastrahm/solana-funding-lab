@@ -1,0 +1,22 @@
+[Unit]
+Description=solana-funding-lab — withdrawals API on Solana devnet
+Documentation=file:///home/rolando/Programacion/Solana/solana-funding-lab/README.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/home/rolando/Programacion/Solana/solana-funding-lab
+EnvironmentFile=-/home/rolando/Programacion/Solana/solana-funding-lab/.env
+ExecStart=/home/rolando/Programacion/Solana/solana-funding-lab/target/release/solana-funding-lab
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=15
+
+# Logs: journalctl --user -u solana-funding-lab.service -f
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=solana-funding-lab
+
+[Install]
+WantedBy=default.target
