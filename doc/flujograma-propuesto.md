@@ -1,6 +1,6 @@
 # Flujograma propuesto — solana-funding-lab
 
-Fuente: [`parametros-proyecto.md`](../parametros-proyecto.md). Decisiones de `POST`, del worker y de `GET`.
+Fuente: [`parametros-proyecto.md`](../parametros-proyecto.md). Decisiones de `POST`, del worker y de `GET`. Inglés: [flowchart.md](en/flowchart.md).
 
 La vista de extremo a extremo y la secuencia están en [diagrama de flujo](diagrama-de-flujo.md). Los casos de uso están en [casos de uso](casos-de-uso.md).
 
@@ -51,9 +51,9 @@ flowchart TD
   G -->|Fallo definitivo| K
 ```
 
-Fase 2: el riel es un stub. Fase 3: el riel envía la transferencia SPL en devnet y, antes de enviar, comprueba la marca on-chain (PDA o memo) para no repetir la misma liquidación. Si devnet no responde en un demo, el stub puede cerrar `settled` y el README lo dice.
+Fase 2 dejó el stub. El riel que corre es la transferencia SPL en devnet: antes de enviar, busca el memo `sfl:` más el SHA-256 de la `Idempotency-Key`. El paso a `processing` es un compare-and-set del intento; si otro worker ya lo tomó, este job termina. Si devnet no carga al arrancar, el stub puede cerrar `settled` y el README lo dice.
 
-## 3. GET /withdrawals/:id
+## 3. GET /withdrawals/{id}
 
 ```mermaid
 flowchart TD
@@ -78,6 +78,7 @@ flowchart TD
 
 ## Notas
 
-- Los intentos del worker tienen tope. Transitorio reintenta; definitivo, o tope agotado, cierra en `failed`.
-- Dos entregas del mismo job: el estado terminal corta la segunda liquidación.
+- Los intentos del worker tienen tope: 3. Transitorio reintenta; definitivo, o tope agotado, cierra en `failed`.
+- Dos entregas del mismo job: el estado terminal, o un compare-and-set perdido, corta la segunda liquidación.
+- Si el insert de `accepted` queda y el encolado falla, un replay no vuelve a encolar esa fila.
 - Postgres es la fuente de verdad del pedido. La cadena es el riel de liquidación, no el registro del alta.

@@ -1,6 +1,6 @@
 # Diagrama de clases — solana-funding-lab
 
-Fuente: [`parametros-proyecto.md`](../parametros-proyecto.md). Modelo objetivo en Rust (Axum, sqlx, cola Redis, riel Solana). No es el código.
+Fuente: [`parametros-proyecto.md`](../parametros-proyecto.md). Modelo que implementa el código (Axum, sqlx, cola Redis, riel Solana). Inglés: [class-diagram.md](en/class-diagram.md).
 
 ## Modelo
 
@@ -105,12 +105,12 @@ classDiagram
 | --- | --- | --- |
 | `ApiRouter` | `src/api` | HTTP: header, body, códigos. Sin SQL ni RPC |
 | `Withdrawal`, `WithdrawalStatus`, `CreateWithdrawal` | `src/domain` | Pedido y estados |
-| `WithdrawalService` | `src/domain` o `src/api` | Idempotencia: lookup, insert, `422`, encolar solo si la fila es nueva |
+| `WithdrawalService` | `src/api` | Idempotencia: lookup, insert, `422`, encolar solo si la fila es nueva |
 | `WithdrawalRepository` | `src/db` | sqlx. UNIQUE en `idempotency_key`. Postgres es la fuente de verdad off-chain |
 | `WithdrawalQueue` | `src/queue` | Publicar un job por withdrawal nuevo |
 | `WithdrawalWorker` | `src/queue` | Consumir, transicionar estados, pedir liquidación, reintentar con tope |
 | `SettlementRail` | `src/rail` | Puerto. El worker no conoce RPC ni detalles del stub |
-| `StubRail` | `src/rail` | Fase 2, y reserva documentada si devnet no está usable |
+| `StubRail` | `src/rail` | Reserva si el riel de devnet no carga al arrancar |
 | `SolanaDevnetRail` | `src/rail` | Fase 3. Arma y envía la transferencia SPL en devnet |
 
 `programs/` (programa Anchor) es opcional. La v1 puede liquidar con transferencia SPL sin programa propio. Si más adelante hay programa, lo llama `SolanaDevnetRail`; no aparece como otro caso de uso.
@@ -120,9 +120,19 @@ classDiagram
 - Encolar **después** de persistir `accepted`.
 - Una key, una fila. El replay no crea job.
 - El worker liquida como máximo una vez: estado terminal es no-op, y el cambio a `processing` es un compare-and-set.
-- `SolanaDevnetRail` solo habla con **devnet**. La idempotencia on-chain (PDA o memo con la key hasheada) se cierra al autorizar la fase 3.
-- La cola concreta (estructura propia o un crate tipo Apalis) se cierra al autorizar la fase 2. El puerto `WithdrawalQueue` no cambia por esa elección.
+- `SolanaDevnetRail` solo habla con **devnet**. La idempotencia on-chain es el memo `sfl:` más el SHA-256 de la key.
+- La cola es una lista propia de Redis. El puerto `WithdrawalQueue` no depende de esa elección.
 - Sin `unwrap` de librerías de cadena dentro del handler HTTP.
+
+## Correspondencia con el código
+
+El diagrama nombra los roles. El código los parte así:
+
+- El `amount` del body es un string. Después de validar, el dominio guarda un `u64`.
+- La respuesta HTTP no incluye `idempotency_key`, `attempt_count`, `created_at` ni `updated_at`. Esos campos viven en Postgres; `attempt_count` lo usa el compare-and-set.
+- `SettlementOutcome` es un enum: confirmado con `settlement_ref`, transitorio con motivo, o definitivo con motivo.
+- El compare-and-set del worker es `claim_attempt`, no un cambio genérico de estado. El job de la cola es `{uuid}:{intento}`.
+- Al arrancar, un enum elige `StubRail` o `SolanaDevnetRail`. El worker sigue siendo genérico sobre el puerto.
 
 ## Qué no modela este diagrama
 

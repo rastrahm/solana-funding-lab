@@ -1,12 +1,12 @@
 # Casos de uso — solana-funding-lab
 
-Fuente: [`parametros-proyecto.md`](../parametros-proyecto.md). Diseño previo al código.
+Fuente: [`parametros-proyecto.md`](../parametros-proyecto.md). El código de las fases 0 a 4 sigue este contrato. Inglés: [use-cases.md](en/use-cases.md). Resultados: [resultados.md](resultados.md).
 
 Lab de portafolio: retiro crypto en **Solana devnet**. No es exchange, ni custodio, ni mainnet.
 
 Recurso v1: **`/withdrawals`**. Estados: `accepted → processing → settled | failed`.
 
-Documentos relacionados: [flujograma](flujograma-propuesto.md) · [diagrama de flujo](diagrama-de-flujo.md) · [clases](diagrama-de-clases.md) · [plan](planificacion-desarrollo.md).
+Documentos relacionados: [flujograma](flujograma-propuesto.md) · [diagrama de flujo](diagrama-de-flujo.md) · [clases](diagrama-de-clases.md) · [plan](planificacion-desarrollo.md) · [resultados](resultados.md).
 
 ## Actores
 
@@ -60,7 +60,7 @@ El cliente es un usuario o un sistema. UC6–UC8 los ejecuta el worker; el clien
 | Misma key + body distinto | `422` | UC4 |
 | Sin key | `400` | UC1, alternativa |
 
-“Mismo body” compara `amount`, `mint` y `destination`. El recurso vigente puede mostrar un estado más nuevo (`processing`, `settled`, `failed`) si el worker ya avanzó: el `id` no cambia y no se liquida de nuevo.
+“Mismo body” compara `amount`, `mint` y `destination`. `amount` se compara como entero, así que los ceros a la izquierda no abren otro pedido. El recurso vigente puede mostrar un estado más nuevo (`processing`, `settled`, `failed`) si el worker ya avanzó: el `id` no cambia y no se liquida de nuevo.
 
 ### Límite de la key
 
@@ -85,7 +85,7 @@ El spec fija las rutas, el header y los tres resultados de idempotencia. Estos c
 | Primera creación válida | `201` |
 | Replay de la misma key y el mismo body | `200` con el recurso vigente |
 | Misma key y body distinto | `422` |
-| Sin `Idempotency-Key`, o body inválido | `400` |
+| Sin `Idempotency-Key`, key vacía, key de más de 255 caracteres, o body inválido | `400` |
 | `GET` de un `id` inexistente | `404` |
 | `GET /health` con el proceso vivo | `200` |
 
@@ -94,8 +94,8 @@ Body de creación:
 | Campo | Significado |
 | --- | --- |
 | `amount` | Entero en unidades base del mint. En JSON, string, para no perder precisión |
-| `mint` | Mint SPL de lab (mint propio o USDC de devnet, documentado) |
-| `destination` | Cuenta destino en devnet (pubkey) |
+| `mint` | Mint SPL de lab. El de este host está en el README. Otro mint lo rechaza el riel como fallo definitivo |
+| `destination` | Pubkey de la wallet que recibe. El riel transfiere a su cuenta asociada y la crea si no existe |
 
 ---
 
@@ -107,7 +107,7 @@ Body de creación:
 | **Precondición** | Header `Idempotency-Key`. Body con `amount`, `mint` y `destination` válidos |
 | **Trigger** | `POST /withdrawals` |
 | **Flujo principal** | 1. Validar key y body. 2. Confirmar que la key no existe. 3. Persistir el withdrawal en `accepted`. 4. Encolar el job de liquidación. 5. Responder `201` con `id` y `accepted` |
-| **Postcondición** | Una fila en Postgres y un job en Redis. La respuesta no espera la tx on-chain |
+| **Postcondición** | Una fila en Postgres y un job en Redis. La respuesta no espera la tx on-chain. Si el insert queda y el encolado falla, la fila sigue en `accepted` y un replay no vuelve a encolar |
 | **Alternativas** | Sin key → `400`. Body inválido → `400`. Key ya usada → UC3 o UC4 |
 
 ---
@@ -118,7 +118,7 @@ Body de creación:
 | --- | --- |
 | **Actor** | Cliente API |
 | **Precondición** | Conocer el `id` |
-| **Trigger** | `GET /withdrawals/:id` |
+| **Trigger** | `GET /withdrawals/{id}` |
 | **Flujo principal** | 1. Buscar por `id`. 2. Devolver el estado actual |
 | **Postcondición** | Lectura sin efectos. No encola ni liquida |
 | **Alternativas** | Id inexistente → `404` |
@@ -172,7 +172,7 @@ Body de creación:
 | **Trigger** | Consumo del job |
 | **Flujo principal** | 1. Cargar la fila. 2. Si ya está `settled` o `failed`, terminar sin liquidar (UC8). 3. Pasar a `processing`. 4. Invocar el riel. 5. Si el riel confirma → `settled` y guardar la referencia (`firma` en devnet, o referencia de stub) |
 | **Postcondición** | `settled`. El cliente lo ve con UC2 |
-| **Riel** | Fase 2: stub. Fase 3: transferencia SPL en **devnet**. Si devnet no está usable en el demo, stub documentado y el estado igual puede llegar a `settled` |
+| **Riel** | Transferencia SPL en **devnet**. El stub queda solo si el riel no carga al arrancar. `settlement_ref` es la firma, o `stub:{id}` |
 
 ---
 
@@ -186,7 +186,7 @@ Body de creación:
 | **Flujo transitorio** | 1. Clasificar el error como transitorio (timeout, RPC, blockhash). 2. Reencolar con intentos acotados. 3. Si queda cupo, reintentar. 4. Si se agota el cupo → `failed` |
 | **Flujo definitivo** | Error de negocio o de datos (destino inválido, mint distinto del lab, rechazo permanente) → `failed` sin más reintentos |
 | **Postcondición** | Estado terminal `settled` o `failed`. Un reintento no abre una segunda liquidación (UC8) |
-| **Criterio de test** | El tope de intentos existe. El número concreto se fija al autorizar la fase 2 |
+| **Criterio de test** | Tope de 3 intentos. El fallo definitivo no reintenta. El transitorio reencola hasta el tercero y ahí pasa a `failed` |
 
 ---
 
@@ -197,11 +197,11 @@ Body de creación:
 | **Actor** | Sistema (API + worker + riel) |
 | **Precondición** | Un withdrawal ya aceptado, o un job entregado más de una vez |
 | **Trigger** | Replay HTTP (UC3) o segundo consumo del mismo job |
-| **Flujo principal** | 1. UNIQUE de `idempotency_key`: una fila. 2. El replay no encola. 3. El worker solo liquida si el estado lo permite; un estado terminal es no-op. 4. En devnet, una PDA o un memo con la key hasheada impide repetir la misma liquidación on-chain |
+| **Flujo principal** | 1. UNIQUE de `idempotency_key`: una fila. 2. El replay no encola. 3. El worker solo liquida si el estado lo permite; un estado terminal es no-op, y el paso a `processing` es un compare-and-set del intento. 4. En devnet, el memo `sfl:` más el SHA-256 de la key impide repetir la misma liquidación on-chain |
 | **Postcondición** | Como máximo una tx de liquidación por withdrawal. El withdrawal es la fila de una key. Otra key es otro pedido y se liquida aparte (ver “Límite de la key”) |
 | **Criterio de test** | Dos procesados del mismo pedido → una sola liquidación |
 
-La elección PDA o memo queda para la fase 3. El caso de uso exige el efecto, no el mecanismo.
+El mecanismo cerrado es el memo. El caso de uso exige una sola liquidación por key.
 
 ---
 

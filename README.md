@@ -1,5 +1,7 @@
 # solana-funding-lab
 
+English: [README.en.md](README.en.md). Resultados de la verificación y del demo: [doc/resultados.md](doc/resultados.md).
+
 Lab de portafolio. Una API Rust acepta un pedido de retiro, lo encola y un worker lo liquida con una transferencia SPL en **Solana devnet**.
 
 No es un exchange, no custodia fondos de terceros y no opera en mainnet. No hay interfaz, ni autenticación, ni más de un riel.

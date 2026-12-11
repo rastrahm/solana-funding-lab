@@ -1,6 +1,6 @@
 # Diagrama de flujo — solana-funding-lab
 
-Fuente: [`parametros-proyecto.md`](../parametros-proyecto.md). Vista de extremo a extremo, secuencia y estados.
+Fuente: [`parametros-proyecto.md`](../parametros-proyecto.md). Vista de extremo a extremo, secuencia y estados. Inglés: [flow-diagram.md](en/flow-diagram.md).
 
 Las ramas de decisión están en el [flujograma](flujograma-propuesto.md).
 
@@ -80,7 +80,7 @@ No hay transición desde `settled` ni desde `failed`. Un `POST` repetido no crea
 
 El criterio del lab es un withdrawal que se ve `accepted` y después `settled`.
 
-- Con red: `settled` incluye la referencia de la transferencia SPL en **devnet**.
-- Sin red, en el demo: `settled` vía stub, dicho en el README.
+- Con red: `settled` incluye la firma de la transferencia SPL en **devnet**.
+- Si el riel de devnet no carga al arrancar, el worker usa el stub y `settled` lleva `stub:{id}`. El README lo dice. Un fallo de RPC con el riel ya cargado reintenta o cierra en `failed`; no cambia a stub a mitad del pedido.
 
 El flujo no promete mainnet, custodia de terceros ni una segunda liquidación “de corrección”.
