@@ -3,7 +3,7 @@ const COLUMNS: &str = "id, amount::text AS amount, mint, destination, status, se
 use sqlx::PgPool;
 use uuid::Uuid;
 
-use crate::domain::{NewWithdrawal, Withdrawal, WithdrawalStatus};
+use crate::domain::{NewWithdrawal, PendingTransfer, Withdrawal, WithdrawalStatus};
 
 #[derive(Clone)]
 pub struct WithdrawalRepository {
@@ -176,6 +176,56 @@ impl WithdrawalRepository {
         Ok(result.rows_affected() == 1)
     }
 
+    pub async fn load_pending(&self, id: Uuid) -> Result<Option<PendingTransfer>, RepoError> {
+        let row = sqlx::query_as::<_, PendingRow>(
+            r#"
+            SELECT pending_signature, signed_tx, last_valid_block_height
+            FROM withdrawals
+            WHERE id = $1
+            "#,
+        )
+        .bind(id)
+        .fetch_optional(&self.pool)
+        .await
+        .map_err(RepoError::Db)?;
+        match row {
+            Some(row) => row.into_pending(),
+            None => Ok(None),
+        }
+    }
+
+    /// Replace the pending transfer. Call this only while the row is `processing`,
+    /// and only before the transaction is broadcast.
+    pub async fn save_pending(&self, id: Uuid, pending: &PendingTransfer) -> Result<(), RepoError> {
+        let height = i64::try_from(pending.last_valid_block_height).map_err(|_| {
+            RepoError::StoredRow("last valid block height does not fit in the database".into())
+        })?;
+        let result = sqlx::query(
+            r#"
+            UPDATE withdrawals
+            SET pending_signature = $2,
+                signed_tx = $3,
+                last_valid_block_height = $4,
+                updated_at = now()
+            WHERE id = $1 AND status = 'processing'
+            "#,
+        )
+        .bind(id)
+        .bind(&pending.signature)
+        .bind(&pending.signed_tx)
+        .bind(height)
+        .execute(&self.pool)
+        .await
+        .map_err(RepoError::Db)?;
+        if result.rows_affected() == 1 {
+            Ok(())
+        } else {
+            Err(RepoError::StoredRow(
+                "pending transfer was not stored".into(),
+            ))
+        }
+    }
+
     async fn claim_first(&self, id: Uuid) -> Result<Option<Withdrawal>, RepoError> {
         let sql = format!(
             r#"
@@ -253,6 +303,37 @@ struct WithdrawalRow {
     settlement_ref: Option<String>,
     last_error: Option<String>,
     idempotency_key: String,
+}
+
+#[derive(sqlx::FromRow)]
+struct PendingRow {
+    pending_signature: Option<String>,
+    signed_tx: Option<Vec<u8>>,
+    last_valid_block_height: Option<i64>,
+}
+
+impl PendingRow {
+    fn into_pending(self) -> Result<Option<PendingTransfer>, RepoError> {
+        match (
+            self.pending_signature,
+            self.signed_tx,
+            self.last_valid_block_height,
+        ) {
+            (None, None, None) => Ok(None),
+            (Some(signature), Some(signed_tx), Some(height)) => {
+                let last_valid_block_height = u64::try_from(height)
+                    .map_err(|_| RepoError::StoredRow("stored block height is negative".into()))?;
+                Ok(Some(PendingTransfer {
+                    signature,
+                    signed_tx,
+                    last_valid_block_height,
+                }))
+            }
+            _ => Err(RepoError::StoredRow(
+                "pending transfer columns are incomplete".into(),
+            )),
+        }
+    }
 }
 
 impl WithdrawalRow {

@@ -8,7 +8,7 @@ pub use stub::StubRail;
 
 pub enum ActiveRail {
     Stub(StubRail),
-    Devnet(Box<SolanaDevnetRail<devnet::RpcDevnet>>),
+    Devnet(Box<SolanaDevnetRail<devnet::RpcDevnet, crate::db::WithdrawalRepository>>),
 }
 
 #[derive(Debug)]
@@ -45,8 +45,8 @@ impl SettlementRail for ActiveRail {
 }
 
 /// Use the devnet adapter when its configuration loads. Otherwise keep the stub reserve.
-pub async fn active_from_env() -> ActiveRail {
-    match SolanaDevnetRail::from_env().await {
+pub async fn active_from_env(repo: crate::db::WithdrawalRepository) -> ActiveRail {
+    match SolanaDevnetRail::from_env(repo).await {
         Ok(rail) => {
             tracing::info!("settlement rail: solana devnet");
             ActiveRail::Devnet(Box::new(rail))

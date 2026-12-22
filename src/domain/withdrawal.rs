@@ -30,6 +30,14 @@ pub struct Withdrawal {
     pub last_error: Option<String>,
 }
 
+/// Transaction signed and stored before it is broadcast.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PendingTransfer {
+    pub signature: String,
+    pub signed_tx: Vec<u8>,
+    pub last_valid_block_height: u64,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum WithdrawalStatus {
