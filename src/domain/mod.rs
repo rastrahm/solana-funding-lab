@@ -1,3 +1,5 @@
 mod withdrawal;
 
-pub use withdrawal::{CreateWithdrawal, NewWithdrawal, Withdrawal, WithdrawalStatus};
+pub use withdrawal::{
+    CreateWithdrawal, NewWithdrawal, PendingTransfer, Withdrawal, WithdrawalStatus,
+};

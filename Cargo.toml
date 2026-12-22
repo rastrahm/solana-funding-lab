@@ -8,6 +8,7 @@ description = "Lab API for idempotent Solana withdrawal requests"
 
 [dependencies]
 anyhow = "1"
+bincode = "1.3"
 axum = "0.8"
 dotenvy = "0.15"
 hex = "0.4"
