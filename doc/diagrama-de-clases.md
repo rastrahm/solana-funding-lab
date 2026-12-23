@@ -120,7 +120,7 @@ classDiagram
 - Encolar **después** de persistir `accepted`.
 - Una key, una fila. El replay no crea job.
 - El worker liquida como máximo una vez: estado terminal es no-op, y el cambio a `processing` es un compare-and-set.
-- `SolanaDevnetRail` solo habla con **devnet**. La idempotencia on-chain es el memo `sfl:` más el SHA-256 de la key.
+- `SolanaDevnetRail` solo habla con **devnet**. La transacción firmada, guardada antes del envío, es lo que impide una segunda transferencia. El memo `sfl:` más el SHA-256 de la key es la segunda comprobación.
 - La cola es una lista propia de Redis. El puerto `WithdrawalQueue` no depende de esa elección.
 - Sin `unwrap` de librerías de cadena dentro del handler HTTP.
 

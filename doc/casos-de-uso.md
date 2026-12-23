@@ -197,11 +197,11 @@ Body de creación:
 | **Actor** | Sistema (API + worker + riel) |
 | **Precondición** | Un withdrawal ya aceptado, o un job entregado más de una vez |
 | **Trigger** | Replay HTTP (UC3) o segundo consumo del mismo job |
-| **Flujo principal** | 1. UNIQUE de `idempotency_key`: una fila. 2. El replay no encola. 3. El worker solo liquida si el estado lo permite; un estado terminal es no-op, y el paso a `processing` es un compare-and-set del intento. 4. En devnet, el memo `sfl:` más el SHA-256 de la key impide repetir la misma liquidación on-chain |
+| **Flujo principal** | 1. UNIQUE de `idempotency_key`: una fila. 2. El replay no encola. 3. El worker solo liquida si el estado lo permite; un estado terminal es no-op, y el paso a `processing` es un compare-and-set del intento. 4. En devnet, la transacción firmada, su firma y `last_valid_block_height` se guardan antes del broadcast. Un reintento reenvía esos bytes. El estado se lee con `searchTransactionHistory`. Se firma una transacción nueva solo cuando esa altura ya pasó y el estado sigue vacío. El memo `sfl:` más el SHA-256 de la key es la segunda comprobación si esa transferencia ya confirmó |
 | **Postcondición** | Como máximo una tx de liquidación por withdrawal. El withdrawal es la fila de una key. Otra key es otro pedido y se liquida aparte (ver “Límite de la key”) |
 | **Criterio de test** | Dos procesados del mismo pedido → una sola liquidación |
 
-El mecanismo cerrado es el memo. El caso de uso exige una sola liquidación por key.
+El mecanismo cerrado es la transacción firmada, guardada antes del broadcast. El memo es la segunda comprobación. El caso de uso exige una sola liquidación por key.
 
 ---
 

@@ -51,7 +51,7 @@ flowchart TD
   G -->|Definitive failure| K
 ```
 
-Phase 2 left the stub. The rail that runs is the SPL transfer on devnet: before sending, it looks for the memo `sfl:` plus the SHA-256 of the `Idempotency-Key`. The move to `processing` is a compare-and-set of the attempt; if another worker already took it, this job ends. If devnet does not load at startup, the stub can close `settled` and the README says so.
+Phase 2 left the stub. The rail that runs is the SPL transfer on devnet: it stores the signed transaction before the broadcast, resends those same bytes on retry, and reads the signature status with history. It builds a new transaction only after `last_valid_block_height` and an empty status. The memo `sfl:` plus the SHA-256 of the `Idempotency-Key` stays as a second check. The move to `processing` is a compare-and-set of the attempt; if another worker already took it, this job ends. If devnet does not load at startup, the stub can close `settled` and the README says so.
 
 ## 3. GET /withdrawals/{id}
 

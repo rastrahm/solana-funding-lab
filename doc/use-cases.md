@@ -197,11 +197,11 @@ Create body:
 | **Actor** | System (API + worker + rail) |
 | **Precondition** | A withdrawal already accepted, or a job delivered more than once |
 | **Trigger** | HTTP replay (UC3) or a second consume of the same job |
-| **Main flow** | 1. UNIQUE on `idempotency_key`: one row. 2. The replay does not enqueue. 3. The worker settles only when the status allows it; a terminal status is a no-op, and the move to `processing` is a compare-and-set of the attempt. 4. On devnet, the memo `sfl:` plus the SHA-256 of the key stops the same on-chain settlement from being repeated |
+| **Main flow** | 1. UNIQUE on `idempotency_key`: one row. 2. The replay does not enqueue. 3. The worker settles only when the status allows it; a terminal status is a no-op, and the move to `processing` is a compare-and-set of the attempt. 4. On devnet, the signed transaction, its signature, and `last_valid_block_height` are stored before the broadcast. A retry resends those bytes. Status is read with `searchTransactionHistory`. A new transaction is signed only after that height has passed and the status is still empty. The memo `sfl:` plus the SHA-256 of the key is the second check if that transfer already confirmed |
 | **Postcondition** | At most one settlement transaction per withdrawal. The withdrawal is the row of one key. Another key is another request and is settled separately (see “Limit of the key”) |
 | **Test criterion** | Two processes of the same request → one settlement |
 
-The closed mechanism is the memo. The use case requires one settlement per key.
+The closed mechanism is the signed transaction stored before the broadcast. The memo is the second check. The use case requires one settlement per key.
 
 ---
 

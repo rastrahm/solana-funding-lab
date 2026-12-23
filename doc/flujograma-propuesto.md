@@ -51,7 +51,7 @@ flowchart TD
   G -->|Fallo definitivo| K
 ```
 
-Fase 2 dejó el stub. El riel que corre es la transferencia SPL en devnet: antes de enviar, busca el memo `sfl:` más el SHA-256 de la `Idempotency-Key`. El paso a `processing` es un compare-and-set del intento; si otro worker ya lo tomó, este job termina. Si devnet no carga al arrancar, el stub puede cerrar `settled` y el README lo dice.
+Fase 2 dejó el stub. El riel que corre es la transferencia SPL en devnet: guarda la transacción firmada antes del broadcast, reenvía esos mismos bytes en el reintento y lee el estado de la firma con historial. Arma una transacción nueva solo después de `last_valid_block_height` y con el estado vacío. El memo `sfl:` más el SHA-256 de la `Idempotency-Key` queda como segunda comprobación. El paso a `processing` es un compare-and-set del intento; si otro worker ya lo tomó, este job termina. Si devnet no carga al arrancar, el stub puede cerrar `settled` y el README lo dice.
 
 ## 3. GET /withdrawals/{id}
 

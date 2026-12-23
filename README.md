@@ -25,7 +25,7 @@ Postgres es la fuente de verdad del pedido. La cadena solo registra la liquidaci
 
 `amount` va en unidades base. Con 6 decimales, `"1000000"` es 1 token. `destination` es la pubkey de la wallet que recibe. El worker crea la cuenta asociada de esa wallet si no existe, y la paga la tesorería del lab.
 
-La transacción lleva el memo `sfl:` más el SHA-256 de la `Idempotency-Key`. Si ese memo ya está confirmado, el worker no manda otra transferencia y guarda la firma en `settlement_ref`.
+La transacción lleva el memo `sfl:` más el SHA-256 de la `Idempotency-Key`. Antes del broadcast, el worker guarda en la fila del retiro la transacción firmada, su firma y `last_valid_block_height`. Un reintento reenvía esos mismos bytes. Consulta `getSignatureStatuses` con `searchTransactionHistory`, así una transferencia que ya entró sigue visible cuando el caché reciente de estados ya no la tiene. Arma una transacción nueva solo cuando la altura de bloque pasó `last_valid_block_height` y esa búsqueda sigue vacía. El memo queda como segunda comprobación: si ya está confirmado, el worker no manda otra transferencia y guarda la firma en `settlement_ref`.
 
 Si `SOLANA_KEYPAIR_PATH` o `SOLANA_MINT` no están, o si el mint no carga al arrancar, el worker usa el riel stub. En ese caso `settlement_ref` es `stub:{id}` y el journal lo dice. Una URL de RPC que contenga `mainnet` se rechaza.
 

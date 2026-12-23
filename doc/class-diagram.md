@@ -120,7 +120,7 @@ classDiagram
 - Enqueue **after** persisting `accepted`.
 - One key, one row. The replay does not create a job.
 - The worker settles at most once: a terminal status is a no-op, and the change to `processing` is a compare-and-set.
-- `SolanaDevnetRail` talks only to **devnet**. On-chain idempotency is the memo `sfl:` plus the SHA-256 of the key.
+- `SolanaDevnetRail` talks only to **devnet**. The stored signed transaction is what stops a second transfer. The memo `sfl:` plus the SHA-256 of the key is the second check.
 - The queue is an own Redis list. The `WithdrawalQueue` port does not depend on that choice.
 - No `unwrap` of chain libraries inside the HTTP handler.
 
